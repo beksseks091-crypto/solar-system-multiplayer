@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Solar Multiplayer</title>
+  <style>
+    body { margin: 0; background: #070b14; overflow: hidden; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+const id = Math.random().toString(36).slice(2, 7);
+const players = { [id]: { x: canvas.width / 2, y: canvas.height / 2 } };
+
+const ws = new WebSocket('wss://echo.websocket.events');
+
+ws.onmessage = (e) => {
+  try {
+    const data = JSON.parse(e.data);
+    if (data.id && data.id !== id) players[data.id] = { x: data.x, y: data.y };
+  } catch {}
+};
+
+function move(e) {
+  const t = e.touches ? e.touches[0] : e;
+  players[id].x = t.clientX;
+  players[id].y = t.clientY;
+  if (ws.readyState === 1) {
+    ws.send(JSON.stringify({ id, x: t.clientX, y: t.clientY }));
+  }
+}
+addEventListener('pointermove', move);
+addEventListener('touchmove', move, { passive: true });
+
+function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const [pid, p] of Object.entries(players)) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, pid === id ? 16 : 12, 0, Math.PI * 2);
+    ctx.fillStyle = pid === id ? '#4ea8de' : '#ffbe0b';
+    ctx.fill();
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
